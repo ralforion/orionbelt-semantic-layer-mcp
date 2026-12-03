@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+
+# SPDX-FileCopyrightText: RALFORION d.o.o.
+#
+# SPDX-License-Identifier: Apache-2.0
+
 # Full release pipeline for OrionBelt Semantic Layer MCP.
 #
 # Usage: ./scripts/release.sh [--yes|-y] [VERSION]

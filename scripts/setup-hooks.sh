@@ -1,4 +1,9 @@
 #!/bin/bash
+
+# SPDX-FileCopyrightText: RALFORION d.o.o.
+#
+# SPDX-License-Identifier: Apache-2.0
+
 # Install the project's git pre-commit hook.
 #
 # The hook runs `ruff format --check` and `ruff check` on server.py before each

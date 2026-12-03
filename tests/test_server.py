@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: RALFORION d.o.o.
+#
+# SPDX-License-Identifier: Apache-2.0
+
 """Tests for the thin MCP server using respx to mock API calls."""
 
 from __future__ import annotations

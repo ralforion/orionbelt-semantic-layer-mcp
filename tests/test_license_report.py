@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: RALFORION d.o.o.
+#
+# SPDX-License-Identifier: Apache-2.0
+
 """Guards for the third-party notice.
 
 The image copies THIRD_PARTY_NOTICES.md rather than generating it, and CI
