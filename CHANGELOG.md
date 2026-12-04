@@ -4,6 +4,17 @@ All notable changes to OrionBelt Semantic Layer MCP are documented in this file.
 
 Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Fixed
+
+- **The trademark notice says where OrionBelt is registered and who owns it.**
+  The README called OrionBelt "a registered trademark of RALFORION d.o.o.", but
+  the mark is registered in the European Union only (EUTM 019338987), and the
+  register lists two owners. The notice now says both, and it is the only place
+  that shows the registration mark: the README's heading, tagline, badge, alt
+  texts, diagram and running text drop it. (#171)
+
 ## [3.2.0] - 2026-11-26
 
 Tracks OrionBelt Semantic Layer API **v3.2.x**, which signs users in through an
