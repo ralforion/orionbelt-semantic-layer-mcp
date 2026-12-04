@@ -1,4 +1,9 @@
 #!/usr/bin/env python
+
+# SPDX-FileCopyrightText: RALFORION d.o.o.
+#
+# SPDX-License-Identifier: Apache-2.0
+
 """Generate (or verify) THIRD_PARTY_NOTICES.md for the redistributed dependencies.
 
 The runner's wheel ships only ``src/orionbelt_runner`` — installers fetch the

@@ -18,6 +18,9 @@ uv run pytest tests/test_server.py::NAME   # single test (NAME = test function o
 uv run pytest -q -k SUBSTRING              # filter by name substring
 uv run ruff check .                        # lint  (must be clean before done)
 uv run ruff format server.py tests/        # format
+uvx --from 'reuse[charset-normalizer]==6.2.0' reuse lint   # license check (CI: reuse.yml)
+uvx --from 'reuse[charset-normalizer]==6.2.0' reuse annotate --copyright "RALFORION d.o.o." \
+    --license Apache-2.0 --exclude-year FILE              # SPDX header for a new code file
 ./scripts/setup-hooks.sh                   # install pre-commit hooks (runs ruff)
 uv run server.py                           # run locally (reads .env; see .env.example)
 ```
@@ -78,6 +81,10 @@ The MCP service runs `MCP_TRANSPORT=http` bound to `0.0.0.0` with `--allow-unaut
 ## Conventions
 
 - Ruff: line-length 100, py312, rule set `E,F,I,N,UP,B,A,SIM`. Resolve all findings before considering work done.
+- Every file states its license, checked by `reuse lint` (`.github/workflows/reuse.yml`). A new code
+  file (`.py`, `.sh`, Dockerfile) needs the 3-line Apache-2.0 SPDX header (`reuse annotate`, see
+  Commands; add `--style python` for a Dockerfile). Everything else is covered by `REUSE.toml`, so a
+  new file type needs a pattern there. The two logos are `LicenseRef-RALFORION-Logo`, not Apache-2.0.
 - The `mcp-name:` HTML comment on README line 1 is the canonical MCP-registry namespace (`io.github.ralforion/...`) — changing it is a registry rename, not cosmetic.
 - Every `uses:` in `.github/workflows` is pinned to a commit SHA with a `# vX.Y.Z`
   comment naming an exact patch release, and `scripts/check-action-pins.sh`

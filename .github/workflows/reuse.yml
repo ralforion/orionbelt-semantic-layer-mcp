@@ -1,0 +1,29 @@
+name: REUSE compliance
+
+# Every file must carry its license: an SPDX header in code files, an entry in
+# REUSE.toml for the rest. reuse runs as a pinned Python tool rather than through
+# fsfe/reuse-action, which builds FROM the moving fsfe/reuse:6 tag (so a SHA pin
+# would not pin reuse) and whose owner is not in ALLOWED_OWNERS. The
+# charset-normalizer extra is required: without it, or libmagic, reuse 6 stops
+# with NoEncodingModuleError.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  reuse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+
+      - name: reuse lint
+        run: uvx --from 'reuse[charset-normalizer]==6.2.0' reuse lint

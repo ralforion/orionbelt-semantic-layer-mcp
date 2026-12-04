@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: RALFORION d.o.o.
+#
+# SPDX-License-Identifier: Apache-2.0
+
 # --- Build stage: install dependencies ---
 FROM python:3.14-slim AS builder
 

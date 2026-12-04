@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: RALFORION d.o.o.
+#
+# SPDX-License-Identifier: Apache-2.0
+
 """Thin MCP server for OrionBelt Semantic Layer.
 
 Delegates all business logic to the OrionBelt Semantic Layer REST API via HTTP.

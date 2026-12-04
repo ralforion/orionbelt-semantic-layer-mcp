@@ -1,0 +1,43 @@
+version = 1
+
+# Files that cannot or must not carry a header: docs, config, fixtures,
+# lockfiles. Code files (.py, .sh, Dockerfile) are left out on purpose, so a
+# new one without a header fails `reuse lint`.
+[[annotations]]
+path = [
+  "**.md", "**.yml", "**.json", "**.arrow", "**.png", "**.txt",
+  "pyproject.toml", "uv.lock", ".python-version", ".gitignore",
+  ".dockerignore", ".env.example",
+]
+precedence = "closest"
+SPDX-FileCopyrightText = "RALFORION d.o.o."
+SPDX-License-Identifier = "Apache-2.0"
+
+# The generated notice quotes third-party files verbatim, SPDX tags included;
+# `override` keeps reuse from reading those as tags of the notice itself, so a
+# dependency bump cannot fail `reuse lint`.
+[[annotations]]
+path = "THIRD_PARTY_NOTICES.md"
+precedence = "override"
+SPDX-FileCopyrightText = "RALFORION d.o.o."
+SPDX-License-Identifier = "Apache-2.0"
+
+# dnspython's own license text, vendored for the third-party notice because its
+# wheel ships none (see scripts/third_party_notices.py).
+[[annotations]]
+path = "scripts/license-overrides/dnspython.txt"
+precedence = "override"
+SPDX-FileCopyrightText = [
+  "Dnspython Contributors",
+  "2001-2017 Nominum, Inc.",
+  "Google Inc.",
+]
+SPDX-License-Identifier = "ISC"
+
+# Logos are not licensed at all: without this table the `**.png` rule above
+# would put them under Apache-2.0.
+[[annotations]]
+path = ["docs/assets/ORIONBELT_Logo.png", "docs/assets/RALFORION_doo_Logo.png"]
+precedence = "override"
+SPDX-FileCopyrightText = "RALFORION d.o.o."
+SPDX-License-Identifier = "LicenseRef-RALFORION-Logo"
