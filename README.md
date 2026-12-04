@@ -670,9 +670,14 @@ Copyright 2026 [RALFORION d.o.o.](https://ralforion.com)
 
 Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE) for details.
 
+Every file states its license, in an SPDX header or in [`REUSE.toml`](REUSE.toml),
+and CI checks this with [`reuse lint`](https://reuse.software). The OrionBelt and
+RALFORION logos are the exception: they are not licensed under Apache-2.0 (see
+[`LICENSES/LicenseRef-RALFORION-Logo.txt`](LICENSES/LicenseRef-RALFORION-Logo.txt)).
+
 ### Third-party licenses
 
-The PyPI package ships only `server.py` — its dependencies are declared, not
+The PyPI package ships only `server.py`. Its dependencies are declared, not
 bundled, so it redistributes no third-party code.
 
 The Docker image does bundle them, and carries their licenses in three places:
@@ -688,7 +693,7 @@ The aggregate is committed as
 so it is readable without pulling anything and is reviewed in the same diff as
 the dependency change that altered it. CI regenerates it from the locked set on
 every PR and fails if the committed copy differs, which is what keeps it from
-drifting. To read the one an image actually carries — the ground truth for any
+drifting. To read the one an image actually carries, the ground truth for any
 given tag:
 
 ```bash

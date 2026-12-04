@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+
+# SPDX-FileCopyrightText: RALFORION d.o.o.
+#
+# SPDX-License-Identifier: Apache-2.0
+
 # Smoke-test the MCP server over Streamable HTTP.
 # Works against a local Docker container or a deployed Cloud Run URL.
 #
