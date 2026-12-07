@@ -6474,10 +6474,15 @@ A measure with `aggregation: measure` compiles to Databricks' `MEASURE()` over
 a metric view mapped as a data object; its `columns` may name the view's
 measure column.
 
-- `INVALID_MEASURE_COLUMN` (at load): `columns` names more than one column,
-  or one that is not a stored column (a computed one), or a column of a nested
-  data object.
-  Fix: Name the single measure column of the metric view.
+- `MEASURE_PARSE_ERROR` (at load): `columns` names more than one column, or
+  the measure sets `expression`, `filters`, `total` or `defaultValue`. The
+  engine evaluates the measure, so none of these applies.
+  Fix: Name at most one column, the metric view's measure column, and define
+  filters, totals and defaults in the metric view.
+- `INVALID_MEASURE_COLUMN` (at load): the one column is a computed column
+  (which the metric view has no measure for), or a column of a nested data
+  object.
+  Fix: Name a stored column of the metric view: its measure column.
 - `INCOMPATIBLE_COMBINATION` (at query time): the query would read from
   another data object than the metric view, or its measures span facts that
   cannot be joined. `MEASURE()` is only valid over the view itself.
@@ -6486,8 +6491,7 @@ measure column.
 - `UNSUPPORTED_AGGREGATION`: any dialect but Databricks.
 - A period-over-period metric over it, or in the same query, is
   `INVALID_METRIC`; a cumulative `windowSpan` over it does not load
-  (`WINDOW_SPAN_NOT_SUPPORTED`; use `window: N`). It takes no `expression`,
-  `filters`, `total` or `defaultValue`: define those in the metric view.
+  (`WINDOW_SPAN_NOT_SUPPORTED`; use `window: N`).
 
 ## Resolution Errors (at query time)
 

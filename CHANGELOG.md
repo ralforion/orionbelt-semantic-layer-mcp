@@ -25,7 +25,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
     `UNKNOWN_PERSPECTIVE_MEMBER`, `INVALID_PERSPECTIVE_NAME`,
     `EMPTY_PERSPECTIVE`, `PERSPECTIVE_PARSE_ERROR`, `INVALID_MEASURE_COLUMN` and
     `INCOMPATIBLE_COMBINATION`, the fiscal grains, and the fiscal quarter a
-    column of calendar quarters cannot answer.
+    column of calendar quarters cannot answer. A measure with
+    `aggregation: measure` and more than one column, or with `expression`,
+    `filters`, `total` or `defaultValue`, is `MEASURE_PARSE_ERROR`;
+    `INVALID_MEASURE_COLUMN` is for a computed or nested column.
   - `get_obml_reference`, `load_model` and the `obml://reference` resource name
     perspectives and the settings.
 

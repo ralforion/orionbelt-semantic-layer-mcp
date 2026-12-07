@@ -6173,6 +6173,14 @@ def test_debug_validation_documents_3_3_codes():
     ):
         assert f"`{code}`" in text, f"{code} is missing from debug_validation"
     assert "`fiscal_quarter`" in text and "fiscalYearStartMonth" in text
+    # The API's Measure model refuses more than one column while parsing, so a
+    # list of columns is MEASURE_PARSE_ERROR; the validator's
+    # INVALID_MEASURE_COLUMN is only for the one column being computed or nested.
+    section = text.split("## Engine-evaluated Measure Errors")[1].split("\n## ")[0]
+    assert "`MEASURE_PARSE_ERROR` (at load): `columns` names more than one column" in section
+    invalid = section.split("`INVALID_MEASURE_COLUMN`")[1].split("\n- ")[0]
+    assert "more than one" not in invalid
+    assert "computed column" in invalid and "nested data" in invalid
 
 
 def test_write_query_prompt_covers_obml_since_3_2_0(mock_api):
