@@ -2973,8 +2973,8 @@ def _arrow_text_numeric(arrow_type: Any) -> bool:
 def _arrow_cell(value: Any, tz: ZoneInfo | None) -> Any:
     """One cell as the API's JSON response carries it.
 
-    ``_serialize_value`` followed by Pydantic's JSON encoding: a naive
-    timestamp takes the result's zone, UTC is written ``Z``, a ``Decimal`` is
+    ``_serialize_value`` followed by Pydantic's JSON encoding: a timestamp is
+    shown in the result's zone, UTC is written ``Z``, a ``Decimal`` is
     an exact string, bytes are base64, NaN and infinity are ``null``, and
     anything else (intervals, lists, structs) is its ``str``.
     """
@@ -2995,13 +2995,18 @@ def _arrow_cell(value: Any, tz: ZoneInfo | None) -> Any:
 
 
 def _timestamp_text(value: datetime, tz: ZoneInfo | None, nanos: int = 0) -> str:
-    """A timestamp's ISO text: a naive one takes the result's zone, UTC is ``Z``.
+    """A timestamp's ISO text in the result's zone; UTC is ``Z``.
 
-    ``nanos`` (0-999) are the digits below the microsecond, which a Python
-    ``datetime`` cannot hold; they follow its fraction, nine digits in all.
+    A naive timestamp is a clock time there; an aware one is the moment it
+    names, shown there, as the API does since 3.3: a driver may hand back the
+    moments the SQL wrote in the query's zone labelled with its session's
+    (Snowflake's ``TIMESTAMP_TZ``) or with UTC. ``nanos`` (0-999) are the
+    digits below the microsecond, which a Python ``datetime`` cannot hold; they
+    follow its fraction, nine digits in all. Moving to another zone shifts
+    whole minutes, so they stay as they are.
     """
-    if value.tzinfo is None and tz is not None:
-        value = value.replace(tzinfo=tz)
+    if tz is not None:
+        value = value.replace(tzinfo=tz) if value.tzinfo is None else value.astimezone(tz)
     text = value.isoformat()
     if nanos:
         cut = len(value.replace(tzinfo=None).isoformat())  # the offset follows
@@ -6870,7 +6875,7 @@ def _verify_api() -> None:
     """Check the API answers ``/health`` with this server's ``major.minor``.
 
     Each MCP minor tracks the API minor of the same number (tools, parameters
-    and response fields follow that API), so MCP 3.2 serves API 3.2.x only.
+    and response fields follow that API), so MCP 3.3 serves API 3.3.x only.
     Patch releases may differ. Raises :class:`_ApiUnusableError` with the reason;
     an API or a build without a version is let through. A pass is timed in
     ``_api_verified_at``, a failure clears it.
