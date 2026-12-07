@@ -102,7 +102,7 @@ uv run --no-sync python scripts/third_party_notices.py
 | pycparser | 3.0 | BSD-3-Clause | yes |
 | pydantic | 2.12.5 | MIT | yes |
 | pydantic-core | 2.41.5 | MIT | yes |
-| pydantic-settings | 2.16.3 | MIT | yes |
+| pydantic-settings | 2.16.4 | MIT | yes |
 | pygments | 2.21.0 | BSD-2-Clause | yes |
 | pyjwt | 2.15.0 | MIT | yes |
 | pyperclip | 1.11.0 | BSD License | yes |
@@ -4529,7 +4529,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### pydantic-settings 2.16.3
+### pydantic-settings 2.16.4
 
 *LICENSE*
 
