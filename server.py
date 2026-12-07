@@ -2125,7 +2125,7 @@ def _format_arity(fn: dict[str, Any]) -> str:
 
 @mcp.resource("obml://reference")
 def obml_reference() -> str:
-    """Full OBML format reference — data objects, dimensions, measures, metrics, joins."""
+    """Full OBML reference — data objects, joins, dimensions, measures, perspectives, settings."""
     return _fetch_obml_reference()
 
 
@@ -2145,9 +2145,12 @@ def get_obml_reference() -> str:
     """Get the OBML format reference.
 
     Returns the full specification with examples for dataObjects (including
-    joins defined inside each dataObject), dimensions, measures, metrics, and
-    expressions. Use this reference to understand the correct OBML syntax
-    before composing models.
+    joins defined inside each dataObject), dimensions (time grains, the fiscal
+    ones included), measures (``aggregation: measure`` over a Databricks metric
+    view's measure column among them), metrics, rules, perspectives (named
+    subsets of a model), model settings (``fiscalYearStartMonth``,
+    ``repeatedDSTHour``, time zones) and expressions. Use this reference to
+    understand the correct OBML syntax before composing models.
     """
     return _fetch_obml_reference()
 
@@ -2724,16 +2727,21 @@ def _impl_describe_model(model_id: str | None = None) -> str:
         dtype = f"  dataType: {m_dtype}" if m_dtype else ""
         default_val = _default_value_tag(m)
         lines.append(f"  {m_name}  ({m_type}, {m_agg}{expr}{dtype}{default_val})")
-        # Two-column statistical aggregates (corr, covar_*, regr_*) — column
-        # order is significant in the compiled SQL, so surface it explicitly.
         cols = m.get("columns") or []
-        if len(cols) > 1 and not m.get("expression"):
-            col_refs = [
-                f"{c.get('data_object') or c.get('dataObject', '?')}.{c.get('column', '?')}"
-                if isinstance(c, dict)
-                else str(c)
-                for c in cols
-            ]
+        col_refs = [
+            f"{c.get('data_object') or c.get('dataObject', '?')}.{c.get('column', '?')}"
+            if isinstance(c, dict)
+            else str(c)
+            for c in cols
+        ]
+        if m_agg == "measure" and col_refs:
+            # A Databricks metric view's measure column (API 3.3): it compiles
+            # to MEASURE(<view>.<column>), and the query has to read from that
+            # view, so which view it is matters to whoever writes the query.
+            lines.append(f"    measure column: {col_refs[0]}  (MEASURE() over that metric view)")
+        elif len(cols) > 1 and not m.get("expression"):
+            # Two-column statistical aggregates (corr, covar_*, regr_*) — column
+            # order is significant in the compiled SQL, so surface it explicitly.
             lines.append(f"    columns: [{', '.join(col_refs)}]")
         if m.get("description"):
             lines.append(f"    description: {m['description']}")
@@ -2776,6 +2784,21 @@ def _impl_describe_model(model_id: str | None = None) -> str:
             if met.get("synonyms"):
                 lines.append(f"    synonyms: {', '.join(met['synonyms'])}")
             lines.extend(_render_mapping_lines(met.get("external_concept_mappings"), "    "))
+        lines.append("")
+
+    # Perspectives (API 3.3): named subsets of the model. A query naming one
+    # with "perspective" may use only its members (NOT_IN_PERSPECTIVE), so the
+    # member lists are what an agent needs to pick one and stay inside it.
+    perspectives = desc.get("perspectives") or []
+    if perspectives:
+        lines.append('PERSPECTIVES (query in one with "perspective": "<name>"):')
+        for p in perspectives:
+            lines.append(f"  {p.get('name', '?')}")
+            if p.get("description"):
+                lines.append(f"    description: {p['description']}")
+            for key in ("dimensions", "measures", "metrics", "rules"):
+                if p.get(key):
+                    lines.append(f"    {key}: {', '.join(p[key])}")
         lines.append("")
 
     # Ontology links (API 2.30): the prefixes compact IRIs expand with, and
@@ -2826,12 +2849,20 @@ def _impl_describe_model(model_id: str | None = None) -> str:
             # get_function_catalog()).
             ("weekStart", "weekStart", "week_start"),
             ("expressionMode", "expressionMode", "expression_mode"),
+            # API 3.3, reported with their defaults (1, 'merge') like the two
+            # above: the month the fiscal_quarter / fiscal_year grains and
+            # 'FY2027' literals start in, and whether a timestamp_tz is one
+            # row or two in the hour the clocks go back over.
+            ("fiscalYearStartMonth", "fiscalYearStartMonth", "fiscal_year_start_month"),
+            ("repeatedDSTHour", "repeatedDSTHour", "repeated_dst_hour"),
         ):
             val = _aliased(model_settings, alias, snake)
             if val:
                 lines.append(f"  {label}: {val}")
         if _aliased(model_settings, "overrideDatabaseTimezone", "override_database_timezone"):
-            lines.append("  overrideDatabaseTimezone: true")
+            # API 3.3 keeps accepting it but ignores it: results are labelled
+            # with the zone written into the SQL, never the database session's.
+            lines.append("  overrideDatabaseTimezone: true  (deprecated, no effect)")
         lines.append("")
 
     # What the server *resolved* after factoring in env / host / database — the
@@ -4726,9 +4757,12 @@ def _register_model_tools() -> None:
     def describe_model(model_id: str | None = None) -> str:
         """Describe the contents of the model.
 
-        Shows data objects (with columns and joins), dimensions, measures, and
-        metrics.  In multi-model mode, use this after loading a model to explore
-        its structure.
+        Shows data objects (with columns and joins), dimensions, measures,
+        metrics, the model's perspectives (named subsets to query in with
+        ``"perspective"``, each with a description written for agents) and
+        its settings (time zones, ``weekStart``, ``fiscalYearStartMonth``,
+        ``repeatedDSTHour``, ...).  In multi-model mode, use this after
+        loading a model to explore its structure.
 
         Args:
             model_id: a loaded model's id (multi-model); omit in single-model.
@@ -5177,17 +5211,25 @@ def _register_model_tools() -> None:
                 dimensions/measures (or ``fields``), plus optional ``where``,
                 ``having``, ``orderBy``, ``limit``, ``offset``, ``dimensionsExclude``,
                 ``usePathNames``, ``asOf``, ``fill`` (every period of the time
-                dimension, empty ones too), and coalesce groups. Dimension/measure names must
-                match those defined in the loaded model.
+                dimension, empty ones too), ``perspective`` (name only the
+                members of one of the model's perspectives, as listed by
+                ``describe_model``), and coalesce groups. Dimension/measure
+                names must match those defined in the loaded model. A time
+                dimension takes a grain suffix (``"Order Date:month"``),
+                fiscal ones included (``:fiscal_quarter``, ``:fiscal_year``,
+                after the model's ``fiscalYearStartMonth``), and a date filter
+                takes period literals (``'2025-Q1'``, ``'FY2027'``).
             model_id: a loaded model's id (multi-model); omit in single-model.
             dialect: Target SQL dialect. When omitted the API resolves via
                 model.settings.defaultDialect → server default.
             output_format: Response format — "json" (default) or "tsv".
             format_values: Format numeric cells as display strings.
             locale: BCP-47 locale for number formatting (e.g. "de").
-            timezone: IANA timezone (e.g. "Europe/Berlin") labelling result
-                timestamps that carry none. A model's ``settings.queryTimezone``
-                wins over it: its timestamps are wall-clock times in that zone.
+            timezone: IANA zone (e.g. "Europe/Berlin") the query is compiled
+                in: timestamps are read, grouped and reported in it, and
+                "today" is its date. It wins over the model's
+                ``settings.queryTimezone``; without either, the model's
+                ``defaultTimezone``, else UTC, applies.
         """
         return _impl_execute_query(
             _resolve_model_id(model_id),
@@ -5369,10 +5411,12 @@ def _register_model_tools() -> None:
         Args:
             model: OBML model as a JSON object with top-level keys: ``version``,
                 ``dataObjects``, ``dimensions``, ``measures``, ``metrics``
-                (camelCase throughout). Joins live INSIDE each dataObject
-                (``joins`` list), not at the top level, and reference OBML column
-                names. Supports ``extends``/``inherits``. Mutually exclusive with
-                osi_yaml.
+                (camelCase throughout), and optional blocks such as
+                ``settings`` (``fiscalYearStartMonth``, ``repeatedDSTHour``,
+                time zones, ...), ``rules`` and ``perspectives``. Joins live
+                INSIDE each dataObject (``joins`` list), not at the top level,
+                and reference OBML column names. Supports ``extends``/
+                ``inherits``. Mutually exclusive with osi_yaml.
             osi_yaml: OSI model as a YAML string. Converted to OBML server-side
                 before loading. Surfaces OSI → OBML conversion warnings and advisory
                 OSI-schema validation alongside the model summary.
@@ -5596,6 +5640,20 @@ A minimal query is just `{"select": {"dimensions": [...], "measures": [...]}}`.
 The fields below (filters, groups, dimensionsExclude, coalesce, raw `fields`,
 …) all go **inside** `query_json`.
 
+## perspective (a named subset of the model)
+
+A model may declare **perspectives**: the dimensions, measures, metrics and
+rules one task or team needs, each with a `description` written for agents
+("sales here are net of returns").  `describe_model` lists them under
+PERSPECTIVES.  Set `"perspective": "finance"` in `query_json` to work in one:
+the query may name only that perspective's dimensions, measures and metrics.
+Any other name, or a column (`Orders.Amount` in raw mode or in a filter), is
+refused with `NOT_IN_PERSPECTIVE`, and did-you-mean suggests only the
+perspective's names.  Its metrics still read the measures they are built on,
+and the SQL is the same as without it.  A perspective the model does not
+declare is `UNKNOWN_PERSPECTIVE` (`context.perspectives` lists the ones it
+does).  It narrows the names to choose from; it is not a security boundary.
+
 ## Filter Operators
 
 - Equality: `equals`, `notequals`, `=`, `!=`
@@ -5609,20 +5667,26 @@ The fields below (filters, groups, dimensionsExclude, coalesce, raw `fields`,
 - Length: `length_eq`, `length_gt`, `length_lt` (value must be integer)
 - Range: `between`, `notbetween`, `relative`
 
-`relative` takes `{unit: day|week|month|quarter|year, count, direction?:
-past|future, include_current?, calendar?, toDate?}`.  It counts units back
-from today (`{unit: month, count: 1}` is the 30-odd days before today);
-`calendar: true` (OBSL 2.36+) takes whole calendar periods from the start of
-the current one: `{unit: quarter, count: 1, calendar: true}` is this quarter,
-`include_current: false` makes it the last full one, and `toDate: true` ends
-the current period today (year to date).  A week starts on the model's
-`weekStart`.
+`relative` takes `{unit: day|week|month|quarter|year|fiscal_quarter|fiscal_year,
+count, direction?: past|future, include_current?, calendar?, toDate?}`.  It
+counts units back from today (`{unit: month, count: 1}` is the 30-odd days
+before today); `calendar: true` (OBSL 2.36+) takes whole calendar periods from
+the start of the current one: `{unit: quarter, count: 1, calendar: true}` is
+this quarter, `include_current: false` makes it the last full one, and
+`toDate: true` ends the current period today (year to date).  A week starts on
+the model's `weekStart`, a fiscal quarter or year in its
+`fiscalYearStartMonth`: `{unit: fiscal_year, count: 1, calendar: true}` is
+this fiscal year, and with `toDate: true` fiscal year to date.
 
 On a date or timestamp field a **period literal** (OBSL 2.36+) stands for the
 whole period: `= '2025-Q1'` is the quarter, `<= '2024-12'` runs through the
 last moment of 31 December, `between ['2025-01', '2025-03']` covers three
 months, and `in` may mix periods and ISO dates.  Also inside `exists`
-subqueries.
+subqueries.  A fiscal year `'FY2027'` or fiscal quarter `'FY2027-Q1'` follows
+the model's `fiscalYearStartMonth` (`describe_model` shows it under SETTINGS),
+and a fiscal year is named after the year it ends in: with
+`fiscalYearStartMonth: 7`, `= 'FY2027'` is 2026-07-01 up to 2027-07-01.  With
+the default January start, `'FY2027'` is `'2027'`.
 
 Unsure how a column spells a value (`Germany`, `DE`, `GERMANY`)?  A wrong
 guess returns no rows, not an error: call `search_values` (OBSL 2.36+) for
@@ -5755,9 +5819,12 @@ Metrics are queried by name like any measure.  The types are:
   measure over its source rows inside the span ending at each shown period,
   so a distinct count or an average over "the last 90 days" is right; it
   needs the time dimension selected and no rollup / cube
-  (`WINDOW_SPAN_NOT_SUPPORTED`).
+  (`WINDOW_SPAN_NOT_SUPPORTED`).  `grainToDate: fiscal_year` (or
+  `fiscal_quarter`) is fiscal year (quarter) to date.
 - **Period-over-Period (PoP)**: compares a measure across time periods
   (e.g. YoY growth, MoM difference).  Queried as a regular metric name.
+  `grain: fiscal_quarter` with `offsetGrain: fiscal_year` compares a fiscal
+  quarter with the same one a year before.
 - **Window**: rank, lag/lead and similar functions over a measure.  With
   `windowFunction: sum | avg | min | max | count` and `frame: {preceding: N}`
   (OBSL 2.36+) it is a moving aggregate over **rows**: the current row and
@@ -5802,6 +5869,20 @@ OBML model definition (not at query time):
 
 Both are defined in the OBML YAML and passed through to the API.
 The full OBML syntax and examples are available in the OBML reference.
+
+## Measures a Databricks metric view evaluates (`aggregation: measure`)
+
+A measure with `aggregation: measure` hands its aggregation to the engine:
+`describe_model` shows it as `measure`, with the metric view's measure column
+it reads (`measure column: Sales.Total Revenue`).  It compiles to
+`MEASURE(<view>.<column>)` with the metric view in `FROM`, and only Databricks
+runs it (`UNSUPPORTED_AGGREGATION` elsewhere).  The query has to
+read from that view: dimensions the view reaches, derived, cumulative (without
+`windowSpan`), window and reaggregate metrics over it work, but a query that
+would read from another data object, or span facts that cannot be joined, is
+refused with `INCOMPATIBLE_COMBINATION`, and a period-over-period metric over
+it or in the same query with `INVALID_METRIC`.  Query those apart.  Without a
+measure column it compiles to `MEASURE(<measure name>)`, as before.
 
 ## Role-Playing Dimensions (via)
 
@@ -5923,11 +6004,32 @@ Raw mode (``select.fields``) is **mutually exclusive** with
 - ``format``: ``"json"`` (default) or ``"tsv"`` (tab-separated text)
 - ``format_values``: Format numeric cells as locale-aware display strings
 - ``locale``: BCP-47 locale tag (e.g. ``"de"``, ``"en-US"``)
-- ``timezone``: IANA timezone (e.g. ``"Europe/Berlin"``) labelling timestamps
-  that carry none.  A model's ``settings.queryTimezone`` wins over it (OBSL
-  3.0+): its timestamps are wall-clock times there, and "today" — for
-  ``current_date()`` and every ``relative`` filter — is counted in that zone,
-  as is "now" for ``current_timestamp()`` and ``current_time()`` (OBSL 3.1+).
+- ``timezone``: IANA zone (e.g. ``"Europe/Berlin"``; an offset such as
+  ``+02:00`` is refused) the query is compiled in, over the model's own.
+  Every query reads and reports timestamps in one zone, written into its SQL:
+  this one, else the model's ``settings.queryTimezone``, else its
+  ``defaultTimezone``, else UTC.  A ``timestamp_tz`` is converted to it, a
+  period is cut at its midnight, results are labelled with it, and "today" —
+  for ``current_date()`` and every ``relative`` filter — is its date, as "now"
+  for ``current_timestamp()`` and ``current_time()`` is its clock.  The
+  database session's zone never decides a result.
+
+## The hour the clocks go back over (`repeatedDSTHour`)
+
+In the night Berlin's clocks go back, they show 02:30 twice (at 00:30 and at
+01:30 UTC).  The model's ``settings.repeatedDSTHour`` (``describe_model`` shows
+it under SETTINGS) says how a ``timestamp_tz`` is grouped then, without a
+grain or by the hour, minute or second:
+
+- ``merge`` (default): one row per clock time, with the first of its two
+  offsets (``02:30+02:00``; by the hour one ``02:00+02:00`` row).
+- ``separate``: one row per moment (``02:30+02:00`` and ``02:30+01:00``; by the
+  hour two rows).  A filter value with an offset then names one of the two, in
+  ``where`` and ``having``: ``Order Hour = '2024-10-27T02:00:00+01:00'`` is the
+  second 02:00 hour; a value without an offset matches both.
+
+A day and longer is one period either way, and a ``timestamp`` without a zone
+holds no offset to tell its two times apart.
 
 ## Queries across data sources (OBSL 3.0+)
 
@@ -5985,7 +6087,10 @@ read the hint and suggestions, fix the query, and run it again.
 
 - Use `describe_model` first to see available dimension/measure names.
 - Use `list_dialects` to check dialect capabilities.
-- Dimension names with time grain: append `:month`, `:year`, etc.
+- Dimension names with time grain: append `:month`, `:year`, etc.  The
+  fiscal grains `:fiscal_quarter` and `:fiscal_year` follow the model's
+  `fiscalYearStartMonth`; a bucket is the period's first day, as for the
+  other grains (with a July start, July-September 2026 is `2026-07-01`).
 - Weekday in an expression: `extract('day_of_week', x)` is the ISO day of
   week, Monday 1 to Sunday 7, on every engine (OBSL 2.36+).
 """
@@ -6134,11 +6239,16 @@ _DEBUG_VALIDATION_TEXT = """\
   (`describe_model` shows it beside the column). Checked for a query's
   `dimension:grain` and, at load, for `timeGrain`, a reaggregate `per` grain, a
   PoP `grain` and a cumulative `grainToDate`. Coarser grains (quarter, year of
-  months) are answered.
+  months) are answered. A fiscal quarter is answered from a column of months
+  for any `fiscalYearStartMonth`, but from a column of calendar quarters only
+  when the fiscal year starts in January, April, July or October.
   Fix: Ask for the column's grain or a coarser one, or read a finer column.
 - `INVALID_TIME_GRAIN`: A query names a grain OBML does not have (e.g.
   `Order Date:day_of_week`); the message lists the valid ones (OBSL 2.35+,
-  previously an untyped 500).
+  previously an untyped 500). The grains are `year`, `quarter`, `month`,
+  `week`, `day`, `hour`, `minute`, `second`, and the fiscal `fiscal_quarter`
+  and `fiscal_year`, which follow `settings.fiscalYearStartMonth` (1-12,
+  default 1; a fiscal year is named after the year it ends in).
 - `AGGREGATE_IN_COLUMN_EXPRESSION`: A computed column's expression contains an
   aggregate or window function (`SUM(...)`, `BOOL_OR`, `ARG_MAX`, ...), which
   `GROUP BY ALL` would take for a measure (OBSL 2.35+; such a model no longer
@@ -6358,6 +6468,27 @@ references unknown column.
   `FAN_TRAP_RISK` warning).
   Fix: If the chosen grain is not what you meant, set `anchor:` explicitly.
 
+## Engine-evaluated Measure Errors (`aggregation: measure`)
+
+A measure with `aggregation: measure` compiles to Databricks' `MEASURE()` over
+a metric view mapped as a data object; its `columns` may name the view's
+measure column.
+
+- `INVALID_MEASURE_COLUMN` (at load): `columns` names more than one column,
+  or one that is not a stored column (a computed one), or a column of a nested
+  data object.
+  Fix: Name the single measure column of the metric view.
+- `INCOMPATIBLE_COMBINATION` (at query time): the query would read from
+  another data object than the metric view, or its measures span facts that
+  cannot be joined. `MEASURE()` is only valid over the view itself.
+  Fix: Query the measure with dimensions the view reaches, without measures
+  of other data objects.
+- `UNSUPPORTED_AGGREGATION`: any dialect but Databricks.
+- A period-over-period metric over it, or in the same query, is
+  `INVALID_METRIC`; a cumulative `windowSpan` over it does not load
+  (`WINDOW_SPAN_NOT_SUPPORTED`; use `window: N`). It takes no `expression`,
+  `filters`, `total` or `defaultValue`: define those in the metric view.
+
 ## Resolution Errors (at query time)
 
 - `AMBIGUOUS_JOIN`: Multiple join paths found during query resolution.
@@ -6376,7 +6507,10 @@ references unknown column.
   for. Most often a period-over-period metric combined with measures from
   independent facts: the comparison is built around a date spine over one join
   tree, and those measures are stacked into a UNION ALL that has no such tree.
-  Also raised for two PoP metrics at different grains in one query.
+  Also raised for two PoP metrics at different grains in one query, and for a
+  PoP metric over a measure with `aggregation: measure`, or in the same query
+  as one: the comparison reads rows around a date spine, where no metric view
+  is left for `MEASURE()` to evaluate.
   Fix: Split the query — the PoP metric against its own fact, the other
   measures separately — or drop the cross-fact measures.
 - `INVALID_METRIC_EXPRESSION`: Metric expression could not be parsed.
@@ -6389,8 +6523,9 @@ references unknown column.
   operator that has no period reading (`contains`) or a period a date cannot
   bound (`'0000'`, `'9999-12'`).
 - `INVALID_RELATIVE_FILTER`: Malformed relative time filter.
-  Fix: Check unit (day/week/month/quarter/year), count, direction,
-  include_current, calendar, toDate.
+  Fix: Check unit (day/week/month/quarter/year/fiscal_quarter/fiscal_year),
+  count, direction, include_current, calendar, toDate (`toDate` needs
+  `calendar: true`, `include_current: true` and `direction: past`).
 - `UNKNOWN_FILTER_FIELD`: Filter field is not a dimension (WHERE) or measure (HAVING).
   Fix: Check field name matches a dimension or measure in the model.
 - `UNKNOWN_ORDER_BY_FIELD`: ORDER BY field is neither a selected dimension nor a
@@ -6623,6 +6758,27 @@ result, and `load_model` reports the count.
 
 A rule with a problem is reported and dropped; the others still load, so
 every problem surfaces at once.
+
+## Perspective Errors (`perspectives:` block, `"perspective"` in a query)
+
+- `NOT_IN_PERSPECTIVE`: A query in a perspective names a dimension, measure or
+  metric the perspective does not list, or a column (raw `fields`, a
+  `DataObject.Column` filter): a perspective has no columns. `context` names
+  the perspective and the artefact.
+  Fix: Use a suggested name, query without `perspective`, or add the name to
+  the perspective in the model.
+- `UNKNOWN_PERSPECTIVE`: The query names a perspective the model does not
+  declare. Fix: Use one of `context.perspectives` (`describe_model` lists them).
+- `UNKNOWN_PERSPECTIVE_MEMBER`: The model lists a name it does not have, or
+  lists it under the wrong key (`metrics: [Total Sales]` for a measure).
+  `measures` takes the synthesized counts too.
+- `INVALID_PERSPECTIVE_NAME`: The name is not lower case (a letter, then
+  letters, digits or `_`, at most 63), is reserved (`model`, `dimensions`,
+  `measures`, `metrics`, `public`, ...) or is the model's own name: it is also
+  the perspective's table in OBSQL and the BI wires.
+- `EMPTY_PERSPECTIVE`: The perspective lists no dimension, measure or metric.
+- `PERSPECTIVE_PARSE_ERROR`: `perspectives` is not a mapping, or a list is not
+  a list of names.
 
 ## Ontology Link Errors (`ontology.prefixes` / `externalConceptMappings`)
 
