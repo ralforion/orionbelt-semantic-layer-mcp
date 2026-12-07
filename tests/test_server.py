@@ -957,6 +957,59 @@ def test_decode_arrow_result_cells():
     assert out["rows"] == [["1.50"], ["1E+3"], [None], ["x"]]
 
 
+def test_decode_arrow_result_shows_moments_in_the_result_zone():
+    """Since API 3.3 a zone-aware timestamp is shown in the result's zone, not
+    the one its column is labelled with (UTC, a driver's session zone such as
+    Snowflake's, a fixed offset). The expected cells are API 3.3.0's own
+    ``arrow_to_rows`` over this table, pandas installed: both 02:30s of the
+    night Berlin's clocks go back keep their offsets, and the digits below the
+    microsecond survive the move. Without a result zone they stay as labelled."""
+    import datetime as dt
+
+    import pyarrow as pa
+
+    moments = [
+        dt.datetime(2024, 3, 31, 22, 30, tzinfo=dt.UTC),
+        dt.datetime(2024, 10, 27, 0, 30, tzinfo=dt.UTC),
+        dt.datetime(2024, 10, 27, 1, 30, tzinfo=dt.UTC),
+        None,
+    ]
+    ns = [1729989000123456789, 1729992600000000001, None, 1711924200000000000]
+    table = pa.table(
+        {
+            "utc": pa.array(moments, pa.timestamp("us", tz="UTC")),
+            "la": pa.array(moments, pa.timestamp("us", tz="America/Los_Angeles")),
+            "fixed": pa.array(moments, pa.timestamp("us", tz="+05:30")),
+            "ns_utc": pa.array(ns, pa.timestamp("ns", tz="UTC")),
+            "naive": pa.array(
+                [dt.datetime(2024, 10, 27, 2, 30), dt.datetime(2024, 3, 31, 2, 30), None, None],
+                pa.timestamp("us"),
+            ),
+        }
+    )
+
+    out = server._decode_arrow_result(_arrow_frame({"timezone": "Europe/Berlin"}, table))
+
+    first, second = "2024-10-27T02:30:00+02:00", "2024-10-27T02:30:00+01:00"
+    april = "2024-04-01T00:30:00+02:00"
+    assert out["rows"] == [
+        [april, april, april, "2024-10-27T02:30:00.123456789+02:00", first],
+        [first, first, first, "2024-10-27T02:30:00.000000001+01:00", "2024-03-31T02:30:00+01:00"],
+        [second, second, second, None, None],
+        [None, None, None, april, None],
+    ]
+
+    out = server._decode_arrow_result(_arrow_frame({}, table))
+
+    assert out["rows"][0] == [
+        "2024-03-31T22:30:00Z",
+        "2024-03-31T15:30:00-07:00",
+        "2024-04-01T04:00:00+05:30",
+        "2024-10-27T00:30:00.123456789Z",
+        "2024-10-27T02:30:00",
+    ]
+
+
 def test_decode_arrow_result_nanoseconds_keep_every_digit():
     """Nanosecond values below the microsecond made ``to_pylist()`` raise
     without pandas, failing the whole query. Timestamps read as the API's JSON

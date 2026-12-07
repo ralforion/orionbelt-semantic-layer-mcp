@@ -6,6 +6,29 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-07
+
+Tracks OrionBelt Semantic Layer API **v3.3.x**, which puts each query in one
+time zone written into its SQL, and adds perspectives, fiscal years,
+`settings.repeatedDSTHour` and a Databricks metric view's measure named by its
+column. The tools and guides describe all four, `execute_query` shows its
+timestamps as the API 3.3 does, and the server starts only against a 3.3 API.
+
+### Upgrading from 3.2
+
+- **Deploy the API 3.3 first.** An MCP 3.3.0 refuses a 3.2 API, as every minor
+  before it did (`Incompatible API version: MCP server v3.3.0 requires API
+  v3.3.x — found v3.2.0`).
+- **Nothing to change in the configuration.**
+- **`execute_query`'s `timezone` changes the SQL now**, over the model's
+  `queryTimezone`, and must be an IANA zone name (`Europe/Berlin`): the API
+  refuses an offset such as `+02:00`.
+- **Not wrapped in this release:** the API's `?perspective=` on its listings,
+  `GET .../perspectives`, a session's perspective, the gap log
+  (`GET .../gaps`), and a curated model's extensions (`inherits_curated`, and
+  `inherits` on the one-shot batch). `describe_model` lists a model's
+  perspectives from its schema, and a query names its own in `query_json`.
+
 ### Added
 
 - **The tools and guides know the OBML the API added since 3.2.0: perspectives,
@@ -39,6 +62,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
   only label the result, with `queryTimezone` winning. The description and the
   `write_query` guide say so, and `describe_model` marks
   `overrideDatabaseTimezone` as deprecated and without effect.
+- **A timestamp in `execute_query`'s rows is shown in the result's zone, as the
+  API 3.3 shows it.** The rows are rebuilt from the API's Arrow frame, and a
+  zone-aware column there may be labelled with another zone than the result's:
+  UTC, or a driver's session zone (Snowflake's `TIMESTAMP_TZ`). Its moments
+  were written in that zone (`2024-03-31T22:30:00Z`); they are now converted to
+  the result's (`2024-04-01T00:30:00+02:00`), as the API's own JSON converts
+  them since 3.3. A naive timestamp still takes the result's zone as its own.
+  The expected cells in the new test are API 3.3.0's own; the recorded
+  fixtures, whose columns DuckDB labels with the result's zone, read the same
+  under 3.3.0.
 
 ### Fixed
 
