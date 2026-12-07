@@ -6,6 +6,40 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- **The tools and guides know the OBML the API added since 3.2.0: perspectives,
+  fiscal years, `repeatedDSTHour` and a metric view's measure column.**
+  - `describe_model` lists the model's perspectives (name, description and
+    members) under PERSPECTIVES, shows `fiscalYearStartMonth` and
+    `repeatedDSTHour` under SETTINGS, and shows a measure with `aggregation:
+    measure` with the metric view's measure column it reads.
+  - The `write_query` guide and `execute_query`'s description cover a query's
+    `"perspective"`, the `fiscal_quarter` and `fiscal_year` grains, fiscal
+    `relative` filters (`{unit: fiscal_year, count: 1, calendar: true}`) and
+    `'FY2027'` / `'FY2027-Q1'` literals, fiscal `grainToDate` and
+    period-over-period, how `repeatedDSTHour: separate` groups the hour the
+    clocks go back over, and what a query over a metric view's measure may
+    combine.
+  - `debug_validation` documents `NOT_IN_PERSPECTIVE`, `UNKNOWN_PERSPECTIVE`,
+    `UNKNOWN_PERSPECTIVE_MEMBER`, `INVALID_PERSPECTIVE_NAME`,
+    `EMPTY_PERSPECTIVE`, `PERSPECTIVE_PARSE_ERROR`, `INVALID_MEASURE_COLUMN` and
+    `INCOMPATIBLE_COMBINATION`, the fiscal grains, and the fiscal quarter a
+    column of calendar quarters cannot answer. A measure with
+    `aggregation: measure` and more than one column, or with `expression`,
+    `filters`, `total` or `defaultValue`, is `MEASURE_PARSE_ERROR`;
+    `INVALID_MEASURE_COLUMN` is for a computed or nested column.
+  - `get_obml_reference`, `load_model` and the `obml://reference` resource name
+    perspectives and the settings.
+
+### Changed
+
+- **`execute_query`'s `timezone` is the zone the query is compiled in.** The API
+  now writes it into the SQL, over the model's `queryTimezone`, where it used to
+  only label the result, with `queryTimezone` winning. The description and the
+  `write_query` guide say so, and `describe_model` marks
+  `overrideDatabaseTimezone` as deprecated and without effect.
+
 ### Fixed
 
 - **The trademark notice says where OrionBelt is registered and who owns it.**

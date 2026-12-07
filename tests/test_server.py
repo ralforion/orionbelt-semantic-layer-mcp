@@ -608,6 +608,84 @@ def test_describe_model_renders_api_2_35_schema_fields(mock_api: respx.MockRoute
     assert "enforce" not in deleted
 
 
+def test_describe_model_renders_api_3_3_schema_fields(mock_api: respx.MockRouter):
+    """Perspectives, a metric view's measure column, and the 3.3 model settings."""
+    server._single_model_mode = True
+    schema = {
+        **_SCHEMA_RESPONSE,
+        "measures": [
+            {
+                "name": "Total Revenue",
+                "result_type": "decimal",
+                "aggregation": "measure",
+                "expression": None,
+                "columns": [{"dataObject": "Sales", "column": "Total Revenue"}],
+            },
+            {
+                "name": "Legacy Revenue",
+                "result_type": "decimal",
+                "aggregation": "measure",
+                "expression": None,
+                "columns": [],
+            },
+        ],
+        "perspectives": [
+            {
+                "name": "finance",
+                "description": "Sales here are net of returns.",
+                "dimensions": ["Country"],
+                "measures": ["Total Revenue", "Sales Count"],
+                "metrics": [],
+                "rules": ["High Value Client"],
+            }
+        ],
+    }
+    mock_api.get("/v1/schema").mock(return_value=httpx.Response(200, json=schema))
+    mock_api.get("/v1/settings").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "model_settings": {
+                    "fiscalYearStartMonth": 7,
+                    "repeatedDSTHour": "separate",
+                    "overrideDatabaseTimezone": True,
+                },
+            },
+        )
+    )
+
+    result = server._impl_describe_model(None)
+    assert (
+        'PERSPECTIVES (query in one with "perspective": "<name>"):\n'
+        "  finance\n"
+        "    description: Sales here are net of returns.\n"
+        "    dimensions: Country\n"
+        "    measures: Total Revenue, Sales Count\n"
+        "    rules: High Value Client\n"
+    ) in result
+    # An empty member list is left out, not shown as "metrics: ".
+    assert "    metrics:" not in result
+    # The measure column names the metric view the query has to read from;
+    # without one the measure compiles to MEASURE(<name>) and shows nothing.
+    assert (
+        "  Total Revenue  (decimal, measure)\n"
+        "    measure column: Sales.Total Revenue  (MEASURE() over that metric view)\n"
+    ) in result
+    legacy = result.split("  Legacy Revenue  (decimal, measure)\n", 1)[1]
+    assert not legacy.startswith("    measure column")
+    assert "  fiscalYearStartMonth: 7\n" in result
+    assert "  repeatedDSTHour: separate\n" in result
+    assert "  overrideDatabaseTimezone: true  (deprecated, no effect)\n" in result
+
+
+def test_describe_model_without_perspectives_has_no_block(mock_api: respx.MockRouter):
+    """A model that declares none (or an API before 3.3) shows no PERSPECTIVES."""
+    server._single_model_mode = True
+    mock_api.get("/v1/schema").mock(return_value=httpx.Response(200, json=_SCHEMA_RESPONSE))
+
+    assert "PERSPECTIVES" not in server._impl_describe_model(None)
+
+
 # ---------------------------------------------------------------------------
 # execute_query (single-model mode — shortcut)
 # ---------------------------------------------------------------------------
@@ -6078,6 +6156,44 @@ def test_debug_validation_documents_2_30_codes():
         "ONTOLOGY_PREFIX_CONFLICT",
     ):
         assert f"`{code}`" in text, f"{code} is missing from debug_validation"
+
+
+def test_debug_validation_documents_3_3_codes():
+    """Perspectives and a metric view's measure column (OBML since API 3.2.0)."""
+    text = server._DEBUG_VALIDATION_TEXT
+    for code in (
+        "NOT_IN_PERSPECTIVE",
+        "UNKNOWN_PERSPECTIVE",
+        "UNKNOWN_PERSPECTIVE_MEMBER",
+        "INVALID_PERSPECTIVE_NAME",
+        "EMPTY_PERSPECTIVE",
+        "PERSPECTIVE_PARSE_ERROR",
+        "INVALID_MEASURE_COLUMN",
+        "INCOMPATIBLE_COMBINATION",
+    ):
+        assert f"`{code}`" in text, f"{code} is missing from debug_validation"
+    assert "`fiscal_quarter`" in text and "fiscalYearStartMonth" in text
+    # The API's Measure model refuses more than one column while parsing, so a
+    # list of columns is MEASURE_PARSE_ERROR; the validator's
+    # INVALID_MEASURE_COLUMN is only for the one column being computed or nested.
+    section = text.split("## Engine-evaluated Measure Errors")[1].split("\n## ")[0]
+    assert "`MEASURE_PARSE_ERROR` (at load): `columns` names more than one column" in section
+    invalid = section.split("`INVALID_MEASURE_COLUMN`")[1].split("\n- ")[0]
+    assert "more than one" not in invalid
+    assert "computed column" in invalid and "nested data" in invalid
+
+
+def test_write_query_prompt_covers_obml_since_3_2_0(mock_api):
+    """Perspectives, fiscal years and repeatedDSTHour reach the query guide."""
+    _mock_dialects(mock_api)
+    text = server.write_query()
+    assert '"perspective": "finance"' in text and "NOT_IN_PERSPECTIVE" in text
+    assert "`:fiscal_quarter`" in text and "'FY2027-Q1'" in text
+    assert "{unit: fiscal_year, count: 1, calendar: true}" in text
+    assert "repeatedDSTHour" in text and "``separate``" in text
+    assert "aggregation: measure" in text and "INCOMPATIBLE_COMBINATION" in text
+    # The request zone now wins over the model's: the old wording is gone.
+    assert "queryTimezone`` wins over it" not in text
 
 
 def test_write_business_rule_prompt_is_registered():
