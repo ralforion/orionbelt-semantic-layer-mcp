@@ -2954,8 +2954,10 @@ _NUMERIC_TYPE_TOKENS = ("number", "int", "float", "decimal", "numeric", "double"
 def _arrow_text_numeric(arrow_type: Any) -> bool:
     """An Arrow extension type wrapping a numeric SQL type as a string.
 
-    ADBC's PostgreSQL driver keeps ``NUMERIC`` beyond ``decimal128`` as
-    ``arrow.opaque[storage_type=string, type_name=numeric]``; the API parses
+    ADBC's PostgreSQL driver sends a ``NUMERIC`` as
+    ``arrow.opaque[storage_type=string, type_name=numeric]``. Since API 3.3.1
+    one with a width arrives as a decimal, so only one without (an
+    unconstrained column, an uncast expression) still does. The API parses
     those cells to ``Decimal`` before serializing them, so this does too.
     """
     import pyarrow as pa
@@ -6707,7 +6709,10 @@ result, and `load_model` reports the count.
   (OBSL 2.27+). Reconciliation is what makes a `boolean` measure over an
   unsafe source report `type=boolean` instead of rows of 0/1/7 under a
   numeric label; where it cannot be applied, the warning says so rather than
-  letting the label and the values disagree in silence.
+  letting the label and the values disagree in silence. Since OBSL 3.3.1 it is
+  also raised for any column declared a number, date, timestamp or boolean
+  that arrives as text, whatever the cause ("declared int64 but the column
+  arrived as text"), on a cached result too.
   Fix: Usually nothing — read the values as the engine's own type. If the
   declared type matters downstream, cast in the measure expression.
 - `FILTER_NOT_APPLIED`: A `where` filter could not be applied to some of the
