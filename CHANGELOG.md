@@ -6,6 +6,27 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [3.3.1] - 2026-12-08
+
+Tracks OrionBelt Semantic Layer API **v3.3.1**. No tool changes: the API's
+REST surface is the same as in 3.3.0, and an MCP 3.3.0 serves a 3.3.1 API too.
+
+### Changed
+
+- **The `oracle` dialect is in the README.** API 3.3.1 adds an Oracle dialect
+  (Oracle Database 23ai and later) that compiles queries but cannot run them
+  yet. `list_dialects` and `defaultDialect` take it from the API as they are;
+  the README's list of dialects now names it, and `mysql`, which it had left out.
+- **The `DECLARED_TYPE_NOT_APPLIED` guide says when else it is raised.** Since
+  API 3.3.1 it also names any column declared a number, date, timestamp or
+  boolean that arrives as text, on a cached result too.
+
+### Fixed
+
+- **`execute_query` reads a Postgres NUMERIC the same either way.** API 3.3.1
+  sends a NUMERIC with a width as an Arrow decimal, where 2.27.0 to 3.3.0 sent
+  it as text. The rows were already the same for both; a new test checks it.
+
 ## [3.3.0] - 2026-12-07
 
 Tracks OrionBelt Semantic Layer API **v3.3.x**, which puts each query in one

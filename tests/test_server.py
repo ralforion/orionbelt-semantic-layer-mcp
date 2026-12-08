@@ -947,6 +947,14 @@ def test_decode_arrow_result_cells():
     assert out["columns"] == [{"name": n} for n in ("utc", "naive", "f", "lst")]
     assert list(out) == ["columns", "rows", "timezone", "future_field"]
 
+    # Since API 3.3.1 a Postgres NUMERIC with a width arrives as a decimal, not
+    # as the text below: its cells read the same.
+    from decimal import Decimal
+
+    dec = pa.array([Decimal("1.50"), Decimal("1000.00"), None], type=pa.decimal128(18, 2))
+    out = server._decode_arrow_result(_arrow_frame({}, pa.table({"n": dec})))
+    assert out["rows"] == [["1.50"], ["1000.00"], [None]]
+
     opaque = getattr(pa, "opaque", None)
     if opaque is None:  # pragma: no cover - pyarrow < 17
         pytest.skip("pyarrow without the canonical opaque extension type")

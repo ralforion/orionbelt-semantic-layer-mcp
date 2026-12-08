@@ -7,7 +7,7 @@
 
 <p align="center"><strong>Thin MCP server that delegates to the OrionBelt Semantic Layer REST API</strong></p>
 
-[![Version 3.3.0](https://img.shields.io/badge/version-3.3.0-purple.svg)](https://github.com/ralforion/orionbelt-semantic-layer-mcp/releases)
+[![Version 3.3.1](https://img.shields.io/badge/version-3.3.1-purple.svg)](https://github.com/ralforion/orionbelt-semantic-layer-mcp/releases)
 [![OrionBelt Semantic Layer 3.3](https://img.shields.io/badge/OrionBelt_Semantic_Layer-3.3-0054A6.svg)](https://github.com/ralforion/orionbelt-semantic-layer)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://github.com/ralforion/orionbelt-semantic-layer-mcp/blob/main/LICENSE)
@@ -487,7 +487,9 @@ listed from the first request and there is no `load_model` step.
 
 ## Supported SQL Dialects
 
-`postgres`, `snowflake`, `clickhouse`, `databricks`, `dremio`, `bigquery`, `duckdb`
+`postgres`, `snowflake`, `clickhouse`, `databricks`, `dremio`, `bigquery`, `duckdb`, `mysql`, `oracle`
+
+`oracle` (Oracle Database 23ai and later, API 3.3.1+) compiles queries only: the API cannot run them on Oracle yet. `list_dialects()` lists what the connected API supports.
 
 ## Workflow
 
