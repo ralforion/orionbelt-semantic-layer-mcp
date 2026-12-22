@@ -320,7 +320,7 @@ ACKNOWLEDGED: dict[str, Acknowledgement | Pending] = {
         "relicensed to BSD-2-Clause by their author for Docutils.\n\n"
         "The files that genuinely are copyleft are not distributed. rst.el "
         "(GPL-3, an Emacs mode) and iepngfix.htc (LGPL) are absent from the "
-        "installed package — verified against docutils 0.22.4, where pep.css and "
+        "installed package — verified against docutils 0.23.1, where pep.css and "
         "math.css are present and neither of those two is. licenses/gpl-3-0.txt "
         "ships only as the historical reference for the relicensed eLyXer "
         "files.\n\n"
