@@ -71,7 +71,7 @@ uv run --no-sync python scripts/third_party_notices.py
 | cyclopts | 4.6.0 | Apache-2.0 | yes |
 | dnspython | 2.9.2 | ISC | yes |
 | docstring-parser | 0.17.0 | MIT License | yes |
-| docutils | 0.22.4 | Public Domain OR BSD License OR GNU General Public License (GPL) ⚠️ | yes |
+| docutils | 0.23.1 | Public Domain OR BSD License OR GNU General Public License (GPL) ⚠️ | yes |
 | email-validator | 2.3.0 | The Unlicense (Unlicense) | yes |
 | exceptiongroup | 1.3.1 | MIT License | yes |
 | fastmcp | 4.2.10 | Apache-2.0 | yes |
@@ -136,7 +136,7 @@ That expression is an artifact of this script joining docutils' three `License :
 
 docutils' own COPYING.rst places most of the project in the public domain. The exceptions shipped in the wheel — smartquotes.py, latex2mathml.py, math2html.py and html5_polyglot/math.css — are BSD-2-Clause; the last two came from eLyXer under GPL-3 and were relicensed to BSD-2-Clause by their author for Docutils.
 
-The files that genuinely are copyleft are not distributed. rst.el (GPL-3, an Emacs mode) and iepngfix.htc (LGPL) are absent from the installed package — verified against docutils 0.22.4, where pep.css and math.css are present and neither of those two is. licenses/gpl-3-0.txt ships only as the historical reference for the relicensed eLyXer files.
+The files that genuinely are copyleft are not distributed. rst.el (GPL-3, an Emacs mode) and iepngfix.htc (LGPL) are absent from the installed package — verified against docutils 0.23.1, where pep.css and math.css are present and neither of those two is. licenses/gpl-3-0.txt ships only as the historical reference for the relicensed eLyXer files.
 
 So the image redistributes public-domain and BSD-2-Clause code and nothing under the GPL. Re-check this if docutils ever begins shipping rst.el in the wheel.
 
@@ -1223,7 +1223,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### docutils 0.22.4
+### docutils 0.23.1
 
 *COPYING.rst*
 
