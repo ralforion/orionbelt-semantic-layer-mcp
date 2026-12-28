@@ -74,8 +74,8 @@ uv run --no-sync python scripts/third_party_notices.py
 | docutils | 0.23.1 | Public Domain OR BSD License OR GNU General Public License (GPL) ⚠️ | yes |
 | email-validator | 2.3.0 | The Unlicense (Unlicense) | yes |
 | exceptiongroup | 1.3.1 | MIT License | yes |
-| fastmcp | 4.2.10 | Apache-2.0 | yes |
-| fastmcp-slim | 4.2.10 | Apache-2.0 | yes |
+| fastmcp | 4.2.11 | Apache-2.0 | yes |
+| fastmcp-slim | 4.2.11 | Apache-2.0 | yes |
 | griffelib | 2.0.2 | ISC | yes |
 | h11 | 0.16.0 | MIT License | yes |
 | httpcore | 1.0.9 | BSD-3-Clause | yes |
@@ -115,7 +115,7 @@ uv run --no-sync python scripts/third_party_notices.py
 | rpds-py | 0.30.0 | MIT | yes |
 | sse-starlette | 3.3.2 | BSD-3-Clause | yes |
 | starlette | 1.3.1 | BSD-3-Clause | yes |
-| truststore | 0.10.4 | MIT | yes |
+| truststore | 0.10.5 | MIT | yes |
 | typing-extensions | 4.15.0 | PSF-2.0 | yes |
 | typing-inspection | 0.4.2 | MIT | yes |
 | tzdata | 2026.6 | Apache-2.0 | yes |
@@ -194,7 +194,7 @@ instead, because only the project itself can supply its copyright line.
 
 | Package | Version | Declared license |
 | --- | --- | --- |
-| fastmcp-slim | 4.2.10 | Apache-2.0 |
+| fastmcp-slim | 4.2.11 | Apache-2.0 |
 
 ## Full license texts
 
@@ -1495,7 +1495,7 @@ agrees to be bound by the terms and conditions of this License
 Agreement.
 ```
 
-### fastmcp 4.2.10
+### fastmcp 4.2.11
 
 *LICENSE*
 
@@ -1528,7 +1528,7 @@ APPENDIX: How to apply the Apache License to your work.
    limitations under the License.
 ```
 
-### fastmcp-slim 4.2.10
+### fastmcp-slim 4.2.11
 
 Ships no license file. Declares Apache-2.0, whose terms are reproduced in [Appendix A](#appendix-a--apache-license-20).
 
@@ -5295,7 +5295,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### truststore 0.10.4
+### truststore 0.10.5
 
 *LICENSE*
 
