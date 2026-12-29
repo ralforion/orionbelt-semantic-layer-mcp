@@ -6,6 +6,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [3.4.1] - 2026-12-29
+
+Tracks OrionBelt Semantic Layer API **v3.4.x**. No tool changes.
+
+### Fixed
+
+- **The `write_query` guide no longer suggests `icontains` for a value whose
+  case is unsure.** It is a substring search, so `icontains 'paid'` also returns
+  `Unpaid`. The guide now says to use `ilike` with the whole value, its
+  wildcards escaped, and keeps `icontains` for searching inside text.
+
 ## [3.4.0] - 2026-12-29
 
 Tracks OrionBelt Semantic Layer API **v3.4.x**, which runs queries on Oracle,
