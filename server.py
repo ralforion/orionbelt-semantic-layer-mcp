@@ -2173,7 +2173,9 @@ def get_function_catalog() -> str:
 
     Calling a catalog function with the wrong number of arguments is a model
     validation error (``WRONG_FUNCTION_ARITY``), caught at load time rather
-    than at the warehouse.
+    than at the warehouse. So is a written-out argument the engines answer
+    differently (``INVALID_FUNCTION_ARGUMENT``), such as a ``substring`` start
+    of 0 or ``round(x, 2.0)``.
     """
     data = _fetch_function_catalog()
     lines = ["Portable scalar functions:", ""]
@@ -2289,7 +2291,7 @@ def list_datasource_schemas(datasource: str) -> str:
     The first step in writing a model from an existing database: pick the
     schema its tables are in, then read them with
     ``inspect_datasource_schema``. A schema is a database on MySQL and
-    ClickHouse and a dataset on BigQuery; the engine's own
+    ClickHouse, a dataset on BigQuery and a user on Oracle; the engine's own
     (``information_schema``, ``pg_catalog``, ``system``, …) are left out.
 
     Connects to the database, so it needs query execution enabled on the API.
@@ -5667,9 +5669,15 @@ does).  It narrows the names to choose from; it is not a security boundary.
 - Comparison: `gt`, `gte`, `lt`, `lte`, `>`, `>=`, `<`, `<=`
 - Set: `in`, `not_in`, `inlist`, `notinlist`
 - Null: `is_null`, `is_not_null`, `set`, `notset`
-- String: `contains`, `notcontains`, `like`, `notlike`, `ilike`, `notilike`
-  (case-insensitive, OBSL 2.34+), `starts_with`, `ends_with`
-- Regex: `regex`, `notregex` (per-dialect native syntax)
+- String, matching case: `contains`, `notcontains`, `starts_with`, `ends_with`,
+  `like`, `notlike`
+- String, ignoring case: `icontains`, `istarts_with`, `iends_with` (OBSL 3.4+),
+  `ilike`, `notilike`.  The `contains` / `starts_with` / `ends_with` forms take
+  plain text (`icontains 'a_b'` finds `A_B`, not `axb`); `like` and `ilike`
+  take a pattern (`%`, `_`, escaped with a backslash)
+- Regex: `regex`, `notregex` (per-dialect native syntax).  Matches case and
+  finds the pattern anywhere in the value, on every engine (OBSL 3.4+): write
+  `^Smith$` for the whole value.  An empty pattern is refused
 - Blank: `blank` (NULL or empty/whitespace), `notblank`
 - Length: `length_eq`, `length_gt`, `length_lt` (value must be integer)
 - Range: `between`, `notbetween`, `relative`
@@ -5697,7 +5705,7 @@ the default January start, `'FY2027'` is `'2027'`.
 
 Unsure how a column spells a value (`Germany`, `DE`, `GERMANY`)?  A wrong
 guess returns no rows, not an error: call `search_values` (OBSL 2.36+) for
-the dimension first.
+the dimension first.  If only the case is unsure, use `icontains`.
 
 ## Filter Groups (AND/OR/NOT)
 
@@ -5999,6 +6007,10 @@ Put ``fields`` (instead of ``dimensions``/``measures``) inside ``select``::
 
 Fields use ``DataObject.Column`` syntax referencing physical columns.
 
+Result columns carry the same names, except on BigQuery, which takes no dot in
+a column name: ``Events.Event`` comes back as ``Events__Event`` (OBSL 3.4+).
+``orderBy`` still names the field ``Events.Event``.
+
 Raw mode (``select.fields``) is **mutually exclusive** with
 ``select.dimensions`` / ``select.measures``, ``having``, and
 ``dimensionsExclude``.  ``select.distinct`` is only valid in raw mode;
@@ -6036,7 +6048,8 @@ grain or by the hour, minute or second:
   second 02:00 hour; a value without an offset matches both.
 
 A day and longer is one period either way, and a ``timestamp`` without a zone
-holds no offset to tell its two times apart.
+holds no offset to tell its two times apart.  Raw rows (``select.fields``)
+follow the setting too, on every engine (OBSL 3.4+).
 
 ## Queries across data sources (OBSL 3.0+)
 
@@ -6200,6 +6213,20 @@ _DEBUG_VALIDATION_TEXT = """\
   know, so it is passed through unchecked.
   Fix: Match the canonical signature named in the error. See
   `get_function_catalog()` for every entry's arity and semantics.
+- `INVALID_FUNCTION_ARGUMENT`: A catalog function is given a written-out
+  argument the engines answer differently (OBSL 3.4+; such a model no longer
+  loads): an empty `split_part` delimiter or `lpad`/`rpad` fill, a
+  `split_part` field below 1, a `substring` start of 0, a negative length, or
+  a count with a decimal point (`round(x, 2.0)`, `date_add('day', 1.5, d)`).
+  A value computed from data is not checked.
+  Fix: Write the argument the message asks for: `round(x, 2)`, a start of 1
+  for the first character. A negative `substring` start counts from the end:
+  `substring(x, -4)` is the last 4 characters.
+- `EXPRESSION_TOO_LARGE`: A computed column or measure expression expands to
+  more than 100,000 tokens, or the model's together to more than 1,000,000
+  (OBSL 3.4+). A computed column is written out wherever it is named, so
+  naming one twice doubles it.
+  Fix: Compute the shared part in the source view.
 - `INVALID_COLUMN_EXPRESSION`: A computed column's `expression` could not be
   parsed. Reported at model load, and again at query time if the column is
   reached — the same answer `INVALID_METRIC_EXPRESSION` has always given for a
@@ -6333,8 +6360,9 @@ and still name a table that was dropped.
 - `DATASOURCE_UNNEST_FAILED`: The parent's column a `nestedIn` data object
   names could not be read as an array (OBSL 3.1+).
   Fix: Correct `nestedIn.column`, or check it is an array column of the parent.
-- `DATASOURCE_UNAVAILABLE`: No datasource is configured or reachable, so nothing
-  could be probed.
+- `DATASOURCE_UNAVAILABLE`: No datasource is configured or reachable, or its
+  sign-in failed, so nothing could be probed. Reported once; before OBSL 3.4 a
+  failed sign-in could show as `DATASOURCE_TABLE_MISSING` for every table.
   Fix: Configure the connection, or validate offline (`online=false`).
 - `DATASOURCE_UNSUPPORTED_DIALECT`: The `dialect` named for the probe has no
   driver. Note this names a *connection to open*, defaulting to the dialect of
@@ -6504,6 +6532,13 @@ measure column.
 
 - `AMBIGUOUS_JOIN`: Multiple join paths found during query resolution.
   Fix: Make join graph unambiguous or use `usePathNames`.
+- `AMBIGUOUS_JOIN_PATH`: The query reaches one data object by two routes and
+  nothing says which: two routes equally near, two roles of one object in the
+  filters (dimensions with different `via`), or two `usePathNames` entries to
+  it. A selected and a filtered field take the same route, and the order of
+  the filters plays no part (OBSL 3.4+).
+  Fix: Name one route: a dimension with `via`, or one `usePathNames` entry.
+  To show two roles side by side, use role dimensions (`via` + `pathName`).
 - `UNREACHABLE_REQUIRED_OBJECT`: A data object required by the query cannot be reached
   from the base object via directed joins. Many-to-one joins are forward-only; reverse
   traversal would inflate row counts.
@@ -6527,11 +6562,13 @@ measure column.
 - `INVALID_METRIC_EXPRESSION`: Metric expression could not be parsed.
   Fix: Use `{[Measure Name]}` syntax in metric expressions.
 - `INVALID_FILTER_OPERATOR`: Unrecognised filter operator in query.
-  Fix: Use a supported operator (equals, gt, gte, lt, lte, inlist, regex, blank, length_eq, etc.).
+  Fix: Use a supported operator (equals, gt, gte, lt, lte, inlist, icontains, regex, blank,
+  length_eq, etc.).
 - `INVALID_FILTER_VALUE`: Filter value has the wrong type for the operator.
-  Fix: `regex`/`notregex` require a string pattern; `length_eq`/`length_gt`/`length_lt`
-  require an integer value.  A period literal (`'2025-Q1'`) is refused with an
-  operator that has no period reading (`contains`) or a period a date cannot
+  Fix: `regex`/`notregex` require a string pattern that is not empty;
+  `length_eq`/`length_gt`/`length_lt` require an integer value.  A period
+  literal (`'2025-Q1'`) is refused with an operator that has no period reading
+  (`contains`) or a period a date cannot
   bound (`'0000'`, `'9999-12'`).
 - `INVALID_RELATIVE_FILTER`: Malformed relative time filter.
   Fix: Check unit (day/week/month/quarter/year/fiscal_quarter/fiscal_year),
@@ -6563,8 +6600,9 @@ measure column.
   Fix: Select it once. Two grains of one dimension are two columns.
 - `UNREACHABLE_FILTER_OBJECT`: No selected fact can reach the data object a
   `where` filter is on (OBSL 2.35+; before, such a filter was silently
-  skipped). A filter only *some* facts reach is applied where it can be and
-  reported as the `FILTER_NOT_APPLIED` warning instead.
+  skipped), or its dimension's `via` cannot be reached (OBSL 3.4+). A filter
+  only *some* facts reach is applied where it can be and reported as the
+  `FILTER_NOT_APPLIED` warning instead.
   Fix: Filter on an object the query's facts join to, or add a measure from a
   fact that reaches it.
 - `STATIC_FILTER_UNREACHABLE`: A static model filter declared
@@ -6880,7 +6918,7 @@ def _verify_api() -> None:
     """Check the API answers ``/health`` with this server's ``major.minor``.
 
     Each MCP minor tracks the API minor of the same number (tools, parameters
-    and response fields follow that API), so MCP 3.3 serves API 3.3.x only.
+    and response fields follow that API), so MCP 3.4 serves API 3.4.x only.
     Patch releases may differ. Raises :class:`_ApiUnusableError` with the reason;
     an API or a build without a version is let through. A pass is timed in
     ``_api_verified_at``, a failure clears it.

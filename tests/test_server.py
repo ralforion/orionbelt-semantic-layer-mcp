@@ -6257,6 +6257,23 @@ def test_write_query_prompt_covers_obml_since_3_2_0(mock_api):
     assert "queryTimezone`` wins over it" not in text
 
 
+def test_debug_validation_documents_3_4_codes():
+    """The codes API 3.4.0 adds, and the route tie it now decides by the query."""
+    text = server._DEBUG_VALIDATION_TEXT
+    for code in ("INVALID_FUNCTION_ARGUMENT", "EXPRESSION_TOO_LARGE", "AMBIGUOUS_JOIN_PATH"):
+        assert f"- `{code}`: " in text, f"{code} is missing from debug_validation"
+
+
+def test_write_query_prompt_covers_api_3_4(mock_api):
+    """Case-insensitive operators, regex matching and BigQuery's raw column names."""
+    _mock_dialects(mock_api)
+    text = server.write_query()
+    for op in ("icontains", "istarts_with", "iends_with"):
+        assert f"`{op}`" in text, f"{op} is missing from write_query"
+    assert "`^Smith$`" in text
+    assert "``Events__Event``" in text
+
+
 def test_write_business_rule_prompt_is_registered():
     prompts = {p.name for p in asyncio.run(server.mcp._list_prompts())}
     assert "write_business_rule" in prompts
