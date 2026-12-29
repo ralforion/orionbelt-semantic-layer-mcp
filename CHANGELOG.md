@@ -6,6 +6,47 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-29
+
+Tracks OrionBelt Semantic Layer API **v3.4.x**, which runs queries on Oracle,
+adds case-insensitive filter operators, and refuses function arguments the
+engines answer differently. No tool or parameter changes: the endpoints and
+responses this server wraps are the same as in 3.3. The guides describe what is
+new, and the server starts only against a 3.4 API.
+
+### Upgrading from 3.3
+
+- **Deploy the API 3.4 first.** An MCP 3.4.0 refuses a 3.3 API, as every minor
+  before it did (`Incompatible API version: MCP server v3.4.0 requires API
+  v3.4.x — found v3.3.1`).
+- **Nothing to change in this server's configuration.**
+- **Some models and queries behave differently on the API 3.4**, whatever client
+  sends them: on MySQL `contains`, `starts_with`, `ends_with`, `like` and regex
+  filters match case; on Snowflake a regex finds its pattern anywhere in the
+  value; and a model with an argument such as `round(x, 2.0)` no longer loads.
+  See the API's
+  [3.4.0 release notes](https://github.com/ralforion/orionbelt-semantic-layer/releases/tag/v3.4.0).
+
+### Added
+
+- **The guides know what API 3.4 adds.**
+  - `write_query` lists the `icontains`, `istarts_with` and `iends_with` filter
+    operators, says which string operators match case and which take a pattern,
+    that a regex finds its pattern anywhere in the value and may not be empty,
+    that a raw query's columns on BigQuery are named `Events__Event`, and that
+    raw rows follow `repeatedDSTHour`.
+  - `debug_validation` documents `INVALID_FUNCTION_ARGUMENT`,
+    `EXPRESSION_TOO_LARGE` and `AMBIGUOUS_JOIN_PATH`, and that a failed sign-in
+    is `DATASOURCE_UNAVAILABLE`, not a missing table.
+  - `get_function_catalog` names `INVALID_FUNCTION_ARGUMENT`.
+
+### Changed
+
+- **The README says `oracle` runs queries.** Since API 3.4 a model on Oracle
+  Database 23ai or later is queried like any other; before, it only compiled.
+- **Dependencies:** pyarrow 27.0.0 (the allowed range is now `>=16.0,<28.0`) and
+  fastmcp 4.2.11. (#180, #181)
+
 ## [3.3.1] - 2026-12-08
 
 Tracks OrionBelt Semantic Layer API **v3.3.1**. No tool changes: the API's

@@ -7,8 +7,8 @@
 
 <p align="center"><strong>Thin MCP server that delegates to the OrionBelt Semantic Layer REST API</strong></p>
 
-[![Version 3.3.1](https://img.shields.io/badge/version-3.3.1-purple.svg)](https://github.com/ralforion/orionbelt-semantic-layer-mcp/releases)
-[![OrionBelt Semantic Layer 3.3](https://img.shields.io/badge/OrionBelt_Semantic_Layer-3.3-0054A6.svg)](https://github.com/ralforion/orionbelt-semantic-layer)
+[![Version 3.4.0](https://img.shields.io/badge/version-3.4.0-purple.svg)](https://github.com/ralforion/orionbelt-semantic-layer-mcp/releases)
+[![OrionBelt Semantic Layer 3.4](https://img.shields.io/badge/OrionBelt_Semantic_Layer-3.4-0054A6.svg)](https://github.com/ralforion/orionbelt-semantic-layer)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://github.com/ralforion/orionbelt-semantic-layer-mcp/blob/main/LICENSE)
 [![FastMCP](https://img.shields.io/badge/FastMCP-4.0+-8A2BE2)](https://gofastmcp.com)
@@ -405,7 +405,7 @@ Environment variables or `.env` file (pydantic-settings). See `.env.example` for
 | -------------------- | -------------------------------------------- |
 | `list_dialects()`    | List available SQL dialects and capabilities |
 | `list_datasources()` | List the configured data sources a model can run on (name, dialect, what it reads — never credentials), for `settings.defaultDataSource`, a data object's `dataSource`, or `load_model(datasource=...)` |
-| `list_datasource_schemas(datasource)` | List the schemas a data source holds, read from its catalog (a database on MySQL/ClickHouse, a dataset on BigQuery), without the engine's own. Needs `QUERY_EXECUTE=true` |
+| `list_datasource_schemas(datasource)` | List the schemas a data source holds, read from its catalog (a database on MySQL/ClickHouse, a dataset on BigQuery, a user on Oracle), without the engine's own. Needs `QUERY_EXECUTE=true` |
 | `inspect_datasource_schema(datasource, schema, tables?, views=True, view_definitions=False, names_only=False)` | Describe a schema's tables and views from the catalog — columns (engine type, position, nullability, comment), primary and foreign keys, optionally each view's SQL — to write a model's data objects and joins from. Needs `QUERY_EXECUTE=true` |
 
 ## Design-time vs run-time tool switching
@@ -489,7 +489,7 @@ listed from the first request and there is no `load_model` step.
 
 `postgres`, `snowflake`, `clickhouse`, `databricks`, `dremio`, `bigquery`, `duckdb`, `mysql`, `oracle`
 
-`oracle` (Oracle Database 23ai and later, API 3.3.1+) compiles queries only: the API cannot run them on Oracle yet. `list_dialects()` lists what the connected API supports.
+`oracle` needs Oracle Database 23ai or later; since API 3.4 its queries run too, not only compile. `list_dialects()` lists what the connected API supports.
 
 ## Workflow
 
