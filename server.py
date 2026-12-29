@@ -5705,7 +5705,10 @@ the default January start, `'FY2027'` is `'2027'`.
 
 Unsure how a column spells a value (`Germany`, `DE`, `GERMANY`)?  A wrong
 guess returns no rows, not an error: call `search_values` (OBSL 2.36+) for
-the dimension first.  If only the case is unsure, use `icontains`.
+the dimension first.  If only the case is unsure, use `ilike` with the whole
+value and no wildcards: `ilike 'paid'` finds `Paid` and `PAID`.  Escape any
+`%`, `_` or backslash in the value with a backslash.  `icontains 'paid'` is a
+substring search and finds `Unpaid` too.
 
 ## Filter Groups (AND/OR/NOT)
 

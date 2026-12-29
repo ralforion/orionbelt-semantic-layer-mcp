@@ -6271,6 +6271,8 @@ def test_write_query_prompt_covers_api_3_4(mock_api):
     for op in ("icontains", "istarts_with", "iends_with"):
         assert f"`{op}`" in text, f"{op} is missing from write_query"
     assert "`^Smith$`" in text
+    # Ignoring case must not widen a filter to a substring match ("Unpaid").
+    assert "If only the case is unsure, use `ilike`" in text
     assert "``Events__Event``" in text
 
 
